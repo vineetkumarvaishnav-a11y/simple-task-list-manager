@@ -1,0 +1,118 @@
+const initial = [
+  { title: "Review lecture notes", priority: "High", done: false },
+  { title: "Finish project proposal", priority: "Normal", done: false },
+  { title: "Organize study desk", priority: "Low", done: true }
+];
+
+let tasks = JSON.parse(localStorage.getItem("taskPrototype") || "null") || initial;
+let sortBy = "created";
+
+const list = document.querySelector("#taskList");
+
+function save() {
+  localStorage.setItem("taskPrototype", JSON.stringify(tasks));
+  render();
+}
+
+function render() {
+  let view = [...tasks];
+
+  if (sortBy === "title") {
+    view.sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  if (sortBy === "priority") {
+    const rank = { High: 0, Normal: 1, Low: 2 };
+    view.sort((a, b) =>
+      rank[a.priority] - rank[b.priority] ||
+      a.title.localeCompare(b.title)
+    );
+  }
+
+  if (sortBy === "status") {
+    view.sort((a, b) =>
+      Number(a.done) - Number(b.done) ||
+      a.title.localeCompare(b.title)
+    );
+  }
+
+  list.innerHTML = view.length
+    ? ""
+    : '<div class="empty">All clear. Add a task to get started.</div>';
+
+  view.forEach(task => {
+    const index = tasks.indexOf(task);
+    const row = document.createElement("div");
+
+    row.className = "task" + (task.done ? " done" : "");
+    row.innerHTML = `
+      <input type="checkbox" aria-label="Mark complete" ${task.done ? "checked" : ""}>
+      <div>
+        <div class="task-title"></div>
+        <div class="meta">${task.done ? "Completed" : "In progress"}</div>
+      </div>
+      <span class="badge ${task.priority.toLowerCase()}">${task.priority}</span>
+      <button class="delete" aria-label="Delete task">×</button>
+    `;
+
+    row.querySelector(".task-title").textContent = task.title;
+
+    row.querySelector("input").onchange = () => {
+      tasks[index].done = !tasks[index].done;
+      save();
+    };
+
+    row.querySelector(".delete").onclick = () => {
+      tasks.splice(index, 1);
+      save();
+      notify("Task deleted");
+    };
+
+    list.append(row);
+  });
+
+  const completed = tasks.filter(task => task.done).length;
+
+  document.querySelector("#count").textContent =
+    `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
+  document.querySelector("#pending").textContent = tasks.length - completed;
+  document.querySelector("#completed").textContent = completed;
+}
+
+document.querySelector("#addForm").onsubmit = event => {
+  event.preventDefault();
+
+  const input = document.querySelector("#title");
+  const title = input.value.trim();
+
+  if (!title) return;
+
+  tasks.push({ title, priority: "Normal", done: false });
+  input.value = "";
+
+  save();
+  notify("Task added");
+};
+
+document.querySelector("#sort").onchange = event => {
+  sortBy = event.target.value;
+  render();
+};
+
+document.querySelector("#structure").onchange = event => {
+  document.querySelector("#structureName").textContent = event.target.value;
+  notify("Switched to " + event.target.value);
+};
+
+let timer;
+
+function notify(message) {
+  const toast = document.querySelector("#toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+
+  clearTimeout(timer);
+  timer = setTimeout(() => toast.classList.remove("show"), 1500);
+}
+
+render();
